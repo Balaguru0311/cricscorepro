@@ -40,13 +40,14 @@ Sign in from the History screen. `npm run dev` has no server, so sign-in shows a
 
 ## Live, Results and handover (step 7)
 
-Run the database update **before** deploying: `npm run db:migrate`, then `npm run deploy`.
+`npm run deploy` updates the database first (`db:migrate`) and then publishes. Answer yes if it asks.
 
 - **Live** tab: matches being played. **Results**: finished ones. No sign-in needed to watch.
 - Only a signed-in scorer's matches appear. A match is public unless you make it private
   (tick box at setup, More while scoring, or History).
 - A match with no new ball for 3 hours leaves the Live list.
 - Handover: More, Hand over scoring. The new scorer signs in, opens Live and enters the code.
+  Only one phone scores at a time; getting it back needs a code from the phone that is scoring.
 
 ## Put it on GitHub
 

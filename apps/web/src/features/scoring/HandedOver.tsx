@@ -1,25 +1,18 @@
 import { useState } from 'react';
 import type { SavedMatch } from '../../db/matches';
-import { takeBack } from '../../online/handover';
-import { unlock } from '../../online/locks';
+import { cancelHandover } from '../../online/handover';
+import { TakeOver } from '../live/TakeOver';
 import { ErrorNote, secondary } from '../setup/ui';
 
-/** Shown in place of the scoring buttons once another scorer has been given the match. */
+/** Shown in place of the scoring buttons while this phone is not the scorer. */
 export function HandedOver({ id, code, onResume }: { id: string; code: string; onResume: (match: SavedMatch) => void }) {
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
-  const back = async () => {
-    setBusy(true);
+  const cancel = () => {
     setError(null);
-    try {
-      const match = await takeBack(id);
-      onResume(match);
-      unlock(id);
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Could not take the match back.');
-      setBusy(false);
-    }
+    cancelHandover(id).catch((problem: unknown) => {
+      setError(problem instanceof Error ? problem.message : 'Could not cancel.');
+    });
   };
 
   return (
@@ -29,12 +22,16 @@ export function HandedOver({ id, code, onResume }: { id: string; code: string; o
           <p>Give this code to the new scorer. On their phone: sign in, open Live, enter the code.</p>
           <p className="font-mono text-3xl font-bold tracking-widest text-amber-400">{code}</p>
           <p className="text-xs text-slate-400">The code works once, for 10 minutes.</p>
+          <button type="button" className={secondary} onClick={cancel}>Cancel handover</button>
         </>
       ) : (
-        <p>Another phone is now scoring this match.</p>
+        <p>Another phone is scoring this match.</p>
       )}
       <ErrorNote message={error} />
-      <button type="button" className={secondary} disabled={busy} onClick={() => void back()}>Take back scoring</button>
+      <p className="text-xs text-slate-400">To score here again, ask the scorer to hand over and enter their code.</p>
+      <div className="text-left">
+        <TakeOver onResume={onResume} />
+      </div>
     </section>
   );
 }

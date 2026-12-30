@@ -8,7 +8,7 @@ import type { Database, Env, Statement } from '../src/d1';
 
 function database(): Database {
   const db = new DatabaseSync(':memory:');
-  for (const file of ['0001_init.sql', '0002_live_and_handover.sql']) {
+  for (const file of ['0001_init.sql', '0002_live_and_handover.sql', '0003_one_scoring_phone.sql']) {
     db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
   }
   const statement = (sql: string, values: SQLInputValue[] = []): Statement => ({
@@ -49,9 +49,9 @@ async function setup() {
     const head = `${encode({ alg: 'RS256', kid: 'k1' })}.${encode({ iss: 'https://accounts.google.com', aud: 'app-id', exp: Date.now() / 1000 + 600, ...claims })}`;
     return `${head}.${encode(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(head)))}`;
   };
-  const call = async (method: string, path: string, body?: unknown, cookie = '', origin = 'https://app.test') => {
+  const call = async (method: string, path: string, body?: unknown, cookie = '', origin = 'https://app.test', device = 'phone-1') => {
     const response = await handle(
-      new Request(`https://app.test${path}`, { method, headers: { origin, cookie }, body: body ? JSON.stringify(body) : undefined }),
+      new Request(`https://app.test${path}`, { method, headers: { origin, cookie, 'x-device': device }, body: body ? JSON.stringify(body) : undefined }),
       env, async () => [jwk],
     );
     return { status: response.status, data: (await response.json()) as Saved, cookie: response.headers.get('set-cookie')?.split(';')[0] ?? '' };
@@ -154,7 +154,32 @@ test('scoring can be handed to another person and taken back, one code once', as
   assert.equal((await call('DELETE', '/api/matches/abc-1', undefined, friend)).status, 403);
   assert.equal((await call('GET', '/api/matches', undefined, friend)).data.matches.length, 1);
 
-  const back = (await call('POST', '/api/matches/abc-1/handover', {}, owner)).data.code;
+  assert.equal((await call('POST', '/api/matches/abc-1/handover', {}, owner)).status, 403);
+  const back = (await call('POST', '/api/matches/abc-1/handover', {}, friend)).data.code;
   await call('POST', '/api/handover', { code: back }, owner);
   assert.equal((await call('PUT', '/api/matches/abc-1', shared(3, [1, 2, 4]), owner)).status, 200);
+});
+
+test('only one phone scores, even on the same account, and a code is needed to move', async () => {
+  const { call, signIn } = await setup();
+  const me = await signIn('bala');
+  const on = (device: string, method: string, path: string, body?: unknown) => call(method, path, body, me, undefined, device);
+  const code = '/api/matches/abc-1/handover';
+  await on('old', 'PUT', '/api/matches/abc-1', shared(1, [1]));
+  assert.equal((await on('new', 'PUT', '/api/matches/abc-1', shared(2, [1, 2]))).status, 403);
+  const first = (await on('old', 'POST', code, {})).data.code;
+  await on('new', 'POST', '/api/handover', { code: first });
+  // The old phone can neither score, nor make or cancel a code.
+  assert.equal((await on('old', 'PUT', '/api/matches/abc-1', shared(3, [1, 4]))).status, 403);
+  assert.equal((await on('old', 'POST', code, {})).status, 403);
+  assert.equal((await on('old', 'DELETE', code)).status, 403);
+  assert.equal((await on('new', 'PUT', '/api/matches/abc-1', shared(4, [1, 6]))).status, 200);
+  // A code from the scoring phone moves it back.
+  const second = (await on('new', 'POST', code, {})).data.code;
+  await on('old', 'POST', '/api/handover', { code: second });
+  assert.equal((await on('old', 'PUT', '/api/matches/abc-1', shared(5, [1, 6, 1]))).status, 200);
+  // A cancelled code no longer works.
+  const third = (await on('old', 'POST', code, {})).data.code;
+  await on('old', 'DELETE', code);
+  assert.equal((await on('new', 'POST', '/api/handover', { code: third })).status, 404);
 });
