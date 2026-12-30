@@ -27,6 +27,17 @@ Open the address it prints on your phone.
 Android (Chrome): menu, then Install app or Add to Home screen. iPhone (Safari): Share, then Add to Home Screen.
 Matches are kept on each phone separately until step 6.
 
+## Online saving (step 6)
+
+Once, before the next deploy:
+
+1. `npx wrangler@4 d1 create cricscore-db`, then paste the printed id into `wrangler.jsonc`.
+2. In Google Cloud console create an OAuth client of type Web application, add your app's address as an
+   Authorised JavaScript origin, and paste the client ID into `wrangler.jsonc`.
+3. `npm run db:migrate`, then `npm run deploy`.
+
+Sign in from the History screen. `npm run dev` has no server, so sign-in shows as unavailable there.
+
 ## Put it on GitHub
 
 Run `npm install` first: it creates `package-lock.json`, which must be committed.
@@ -67,6 +78,9 @@ The Actions tab on GitHub then runs `npm run check` on every push.
 | apps/web/src/db/matches.ts | Match history in IndexedDB |
 | apps/web/src/features/matches | History list and saved scorecards |
 | apps/web/pwa, public | Offline support, app name and icons |
+| apps/api/src | Server: sign-in and saving matches |
+| apps/api/migrations | Database tables |
+| apps/web/src/online | Sign-in button and syncing |
 | wrangler.jsonc | Hosting settings for Cloudflare |
 | apps/web/test | Tests for the setup checks and a short full match |
 | apps/web/vite.config.ts | Build tool with React and Tailwind |

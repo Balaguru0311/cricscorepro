@@ -62,6 +62,8 @@ export interface BatterStats {
   runs: number; balls: number; fours: number; sixes: number;
   status: 'batting' | 'out' | 'retiredHurt';
   dismissal: string;
+  /** One entry per ball for this batter: runs off the bat, "NB", "OT", "+W" when out. */
+  faced: string[];
 }
 export interface BowlerStats { balls: number; runs: number; wickets: number }
 export interface Over { balls: string[]; runs: number; legal: number; bowlers: PlayerId[] }

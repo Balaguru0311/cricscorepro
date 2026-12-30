@@ -1,6 +1,39 @@
-import type { MatchState, Side } from '@cricscore/engine';
+import type { BatterStats, MatchState, Side } from '@cricscore/engine';
+import { useState } from 'react';
 import { BallRow } from './BallBox';
 import { extrasTotal, oversText, runRate, strikeRate } from './model';
+
+/** A batter's figures. Tapping the name shows their balls underneath. */
+function BatterRow({ name, batter: b }: { name: string; batter: BatterStats }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <tr className="border-t border-slate-800">
+        <td className="py-1 text-left">
+          <button type="button" className="text-left text-sky-400 underline underline-offset-4" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {name} {open ? '▴' : '▾'}
+          </button>
+          <span className="block text-xs text-slate-400">{b.dismissal}</span>
+        </td>
+        <td className="font-bold">{b.runs}</td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td>
+        <td>{strikeRate(b.runs, b.balls)}</td>
+      </tr>
+      {open && (
+        <tr>
+          <td colSpan={6} className="pt-2 pb-3 text-left">
+            <div className="max-w-60 rounded-lg bg-slate-800/50 p-2">
+              {b.faced.length ? (
+                <BallRow balls={b.faced} label={`Balls faced by ${name}`} />
+              ) : (
+                <span className="text-xs text-slate-400">No balls faced yet.</span>
+              )}
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
 
 export function Scorecard({ state, teams, perOver }: { state: MatchState; teams: Record<Side, string>; perOver: number }) {
   return (
@@ -16,11 +49,7 @@ export function Scorecard({ state, teams, perOver }: { state: MatchState; teams:
             </thead>
             <tbody className="text-center">
               {Object.entries(inn.batters).map(([name, b]) => (
-                <tr key={name} className="border-t border-slate-800">
-                  <td className="py-1 text-left">{name}<span className="block text-xs text-slate-400">{b.dismissal}</span></td>
-                  <td className="font-bold">{b.runs}</td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td>
-                  <td>{strikeRate(b.runs, b.balls)}</td>
-                </tr>
+                <BatterRow key={name} name={name} batter={b} />
               ))}
             </tbody>
           </table>

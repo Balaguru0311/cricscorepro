@@ -113,7 +113,7 @@ function sendIn(inn: Innings, squad: PlayerId[], player: PlayerId) {
     seen.status = 'batting';
     seen.dismissal = 'not out';
   } else {
-    inn.batters[player] = { runs: 0, balls: 0, fours: 0, sixes: 0, status: 'batting', dismissal: 'not out' };
+    inn.batters[player] = { runs: 0, balls: 0, fours: 0, sixes: 0, status: 'batting', dismissal: 'not out', faced: [] };
   }
 }
 
@@ -223,6 +223,13 @@ function deliver(setup: MatchSetup, inn: Innings, bowling: PlayerId[], d: Delive
   if ((boundaryThrow ? d.runs - 4 : d.runs) % 2 === 1) swap(inn);
 
   const w = d.wicket;
+  // A wide is not a ball faced, but it is listed when it gets the striker out.
+  const strikerOut = w !== undefined && (w.out ?? striker) === striker;
+  if (d.extra !== 'wide' || strikerOut) {
+    const scored = offBat ? d.runs : 0;
+    const kind = d.extra === 'noBall' ? 'NB' : d.extra === 'wide' ? 'WD' : thrown && offBat ? 'OT' : '';
+    batter.faced.push(`${scored || !kind ? scored : ''}${kind}${strikerOut ? '+W' : ''}`);
+  }
   if (w) {
     const out = w.out ?? striker;
     check(out === striker || out === nonStriker, 'The dismissed player is not batting');

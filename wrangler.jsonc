@@ -1,9 +1,24 @@
 {
-  // Hosts the built app on Cloudflare. The server is added in step 6.
+  // The app and its server on Cloudflare.
   "name": "cricscore",
   "compatibility_date": "2026-12-01",
+  "main": "./apps/api/src/index.ts",
   "assets": {
     "directory": "./apps/web/dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // Only these addresses run the server. Everything else is a plain file, which is free and unlimited.
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cricscore-db",
+      "database_id": "82a477da-159e-4424-bb54-3c0cbb4b3505",
+      "migrations_dir": "apps/api/migrations"
+    }
+  ],
+  "vars": {
+    // From Google Cloud console. It is public, not a secret.
+    "GOOGLE_CLIENT_ID": "536826014636-hduarododfcraq0e6cu14mchsbaii5mo.apps.googleusercontent.com"
   }
 }

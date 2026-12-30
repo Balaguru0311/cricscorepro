@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { deleteMatch, listMatches, type SavedMatch } from '../../db/matches';
 import { Scorecard } from '../scoring/Scorecard';
+import { Account } from '../../online/Account';
 import { startedAt } from '../setup/draft';
 import { ErrorNote, secondary } from '../setup/ui';
 import { summary } from './summary';
@@ -12,7 +13,13 @@ export function HistoryScreen({ currentId, onResume }: { currentId: string; onRe
 
   const [version, setVersion] = useState(0);
 
-  // Reads the list on opening, and again after a delete.
+  useEffect(() => {
+    const reload = () => setVersion((v) => v + 1);
+    window.addEventListener('matches-downloaded', reload);
+    return () => window.removeEventListener('matches-downloaded', reload);
+  }, []);
+
+  // Reads the list on opening, after a delete and after a download.
   useEffect(() => {
     listMatches().then(setMatches, () => setError('This browser would not open the saved matches.'));
   }, [version]);
@@ -35,9 +42,10 @@ export function HistoryScreen({ currentId, onResume }: { currentId: string; onRe
 
   if (error) return <ErrorNote message={error} />;
   if (!matches) return <p className="text-sm text-slate-400">Loading…</p>;
-  if (!matches.length) return <p className="text-sm text-slate-400">No matches yet. A match appears here once it starts.</p>;
-
   return (
+    <div className="space-y-3">
+      <Account currentId={currentId} />
+      {!matches.length && <p className="text-sm text-slate-400">No matches yet. A match appears here once it starts.</p>}
     <ul className="space-y-3">
       {matches.map((match) => {
         const s = summary(match);
@@ -66,5 +74,6 @@ export function HistoryScreen({ currentId, onResume }: { currentId: string; onRe
         );
       })}
     </ul>
+    </div>
   );
 }

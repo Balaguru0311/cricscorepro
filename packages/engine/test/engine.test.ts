@@ -109,3 +109,19 @@ test('overthrows add to the batter, and a boundary throw keeps the ends from the
   assert.equal(two.batters['a']!.sixes, 0);
   assert.throws(() => replay({ ...setup, rules: { ...setup.rules, overthrows: false } }, [open, { type: 'delivery', runs: 2, overthrow: 1 }]), /off for this match/);
 });
+
+test('each batter keeps a ball-by-ball list that matches runs and balls', () => {
+  const setup = { battingFirst: 'A' as const, squads: { A: ['a', 'b', 'c'], B: ['x', 'y'] }, rules: { overs: 2, ballsPerOver: 6, wideExtraRuns: false, noBallRuns: 1, freeHit: false, maxOversPerBowler: null, byes: false, legByes: false, lbw: false, hitWicket: true, overthrows: true } };
+  const s = replay(setup, [
+    { type: 'openers', striker: 'a', nonStriker: 'b', bowler: 'x', keeper: 'y' },
+    { type: 'delivery', runs: 4 },
+    { type: 'delivery', runs: 0, extra: 'noBall' },
+    { type: 'delivery', runs: 2, extra: 'noBall' },
+    { type: 'delivery', runs: 6, overthrow: 4 },
+    { type: 'delivery', runs: 0, extra: 'wide', wicket: { kind: 'stumped' } },
+  ]);
+  const a = s.innings[0]!.batters['a']!;
+  assert.deepEqual(a.faced, ['4', 'NB', '2NB', '6OT', 'WD+W']);
+  assert.equal(a.runs, 12);
+  assert.equal(a.balls, 4);
+});

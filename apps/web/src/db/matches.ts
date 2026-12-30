@@ -7,6 +7,8 @@ export interface SavedMatch {
   updatedAt: number;
   draft: Draft;
   events: MatchEvent[];
+  /** The updatedAt that the server has. Different or missing means it still has to be sent. */
+  syncedAt?: number;
 }
 
 const STORE = 'matches';
@@ -37,8 +39,53 @@ async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) =>
   });
 }
 
-export const saveMatch = (match: SavedMatch) => run('readwrite', (s) => s.put(match));
-export const deleteMatch = (id: string) => run('readwrite', (s) => s.delete(id));
+// Matches deleted here that the server still has to be told about.
+const DELETED = 'cricscore2_deleted';
+
+export function pendingDeletions(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(DELETED) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+}
+
+function setDeletions(ids: string[]) {
+  try {
+    localStorage.setItem(DELETED, JSON.stringify(ids));
+  } catch {
+    // Without storage the deleted match may return from the server.
+  }
+}
+
+export const forgetDeletion = (id: string) => setDeletions(pendingDeletions().filter((d) => d !== id));
+const changed = () => window.dispatchEvent(new Event('matches-changed'));
+const getMatch = (id: string) => run<SavedMatch | undefined>('readonly', (s) => s.get(id));
+
+/** Saves only a real change, so that opening a match does not make it look newer. */
+export async function saveMatch(match: SavedMatch) {
+  const old = await getMatch(match.id);
+  const content = (m: SavedMatch) => JSON.stringify([m.draft, m.events]);
+  if (old && content(old) === content(match)) return;
+  await run('readwrite', (s) => s.put(match));
+  forgetDeletion(match.id);
+  changed();
+}
+
+export async function deleteMatch(id: string) {
+  await run('readwrite', (s) => s.delete(id));
+  setDeletions([...new Set([...pendingDeletions(), id])]);
+  changed();
+}
+
+export async function markSynced(id: string, updatedAt: number) {
+  const match = await getMatch(id);
+  if (match?.updatedAt === updatedAt) await run('readwrite', (s) => s.put({ ...match, syncedAt: updatedAt }));
+}
+
+export const putDownloaded = (match: SavedMatch) =>
+  run('readwrite', (s) => s.put({ ...match, syncedAt: match.updatedAt }));
+
 export const listMatches = async () => {
   const all = await run<SavedMatch[]>('readonly', (s) => s.getAll());
   return all.sort((a, b) => b.updatedAt - a.updatedAt);

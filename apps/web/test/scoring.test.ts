@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { replay, type MatchEvent, type MatchSetup } from '@cricscore/engine';
 import { chase, nextNeed, oversText, refusal, withTeamNames } from '../src/features/scoring/model';
 import { summary } from '../src/features/matches/summary';
+import { planSync } from '../src/online/plan';
 import { newDraft } from '../src/features/setup/draft';
 
 const setup: MatchSetup = {
@@ -44,4 +45,13 @@ test('a saved match is summarised from its events', () => {
   const s = summary({ id: '1', updatedAt: 0, draft, events: [ball(4)] });
   assert.deepEqual(s.scores, ['Rangers 4/0 (0.1)']);
   assert.equal(s.result, null);
+});
+test('sync sends changes and fetches only what is safe to replace', () => {
+  const plan = planSync(
+    [{ id: 'a', updatedAt: 2, syncedAt: 1 }, { id: 'b', updatedAt: 1, syncedAt: 1 }, { id: 'c', updatedAt: 1, syncedAt: 1 }],
+    [{ id: 'b', updatedAt: 9 }, { id: 'c', updatedAt: 9 }, { id: 'd', updatedAt: 1 }, { id: 'e', updatedAt: 1 }],
+    ['e'],
+    'c',
+  );
+  assert.deepEqual(plan, { upload: ['a'], download: ['b', 'd'] });
 });

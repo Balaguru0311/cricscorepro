@@ -7,6 +7,7 @@ import type { Draft } from './features/setup/draft';
 import { OpenersStep } from './features/setup/OpenersStep';
 import { SquadStep } from './features/setup/SquadStep';
 import { loadDraft, saveDraft } from './features/setup/storage';
+import { useAutoSync } from './online/useAutoSync';
 import { useMatchStore } from './store/matchStore';
 
 const screens = {
@@ -22,6 +23,8 @@ export function App() {
   const load = useMatchStore((s) => s.load);
   useEffect(() => saveDraft(draft), [draft]);
   const [title, Screen] = screens[draft.step];
+  const currentId = draft.step === 'ready' ? draft.id : '';
+  useAutoSync(currentId);
 
   const resume = (match: SavedMatch) => {
     load(match.events);
@@ -42,7 +45,7 @@ export function App() {
           </button>
         </header>
         {history ? (
-          <HistoryScreen currentId={draft.step === 'ready' ? draft.id : ''} onResume={resume} />
+          <HistoryScreen currentId={currentId} onResume={resume} />
         ) : (
           <Screen draft={draft} onChange={setDraft} />
         )}
