@@ -38,7 +38,7 @@ export async function cancelHandover(id: string) {
   } catch (error) {
     if (error instanceof ApiError && error.code === 'notScorer') {
       lock(id, '');
-      throw new Error('The code has been used. Ask the new scorer for a code.');
+      throw new Error('The code has been used. Ask the new scorer for a code.', { cause: error });
     }
     needNetwork(error);
   }
