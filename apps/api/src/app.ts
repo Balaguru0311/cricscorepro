@@ -199,7 +199,8 @@ async function claim(env: Env, user: User, request: Request) {
 async function watch(env: Env, request: Request, url: URL) {
   if (url.pathname === '/api/public/matches') {
     const status = url.searchParams.get('status') === 'done' ? 'done' : 'live';
-    const since = status === 'live' ? Date.now() - LIVE_FOR : 0;
+    // Matches saved before step 7 have no time (0): they still belong in Results.
+    const since = status === 'live' ? Date.now() - LIVE_FOR : -1;
     const rows = await env.DB.prepare(
       'SELECT id, summary FROM matches WHERE is_public = 1 AND status = ? AND seen_at > ? AND summary IS NOT NULL ORDER BY seen_at DESC LIMIT 50',
     )

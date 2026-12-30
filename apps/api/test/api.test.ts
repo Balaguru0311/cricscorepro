@@ -130,6 +130,14 @@ test('anyone can see a public match, without the notes, until it is made private
   assert.equal(sent.at(-1), '{"gone":true}');
 });
 
+test('a finished match saved before step 7 shows in Results once sent again', async () => {
+  const { call, signIn } = await setup();
+  const me = await signIn('bala');
+  await call('PUT', '/api/matches/abc-1', match(1, [1]), me); // as the old app sent it
+  await call('PUT', '/api/matches/abc-1', shared(1, [1], { result: 'Red won' }), me);
+  assert.equal((await call('GET', '/api/public/matches?status=done')).data.matches.length, 1);
+});
+
 test('scoring can be handed to another person and taken back, one code once', async () => {
   const { call, signIn } = await setup();
   const owner = await signIn('bala');
