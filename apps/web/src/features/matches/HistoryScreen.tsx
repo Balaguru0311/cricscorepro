@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { deleteMatch, listMatches, saveMatch, type SavedMatch } from '../../db/matches';
 import { Scorecard } from '../scoring/Scorecard';
+import { lockCode } from '../../online/locks';
 import { Account } from '../../online/Account';
 import { startedAt } from '../setup/draft';
 import { ErrorNote, secondary } from '../setup/ui';
@@ -72,7 +73,7 @@ export function HistoryScreen({ currentId, onResume }: { currentId: string; onRe
               {!current && !s.result && (
                 <button type="button" className={secondary} onClick={() => onResume(match)}>Resume</button>
               )}
-              {!current && (
+              {!current && lockCode(match.id) === null && (
                 <button type="button" className={secondary} onClick={() => togglePublic(match)}>
                   {match.draft.isPublic === false ? 'Make public' : 'Make private'}
                 </button>

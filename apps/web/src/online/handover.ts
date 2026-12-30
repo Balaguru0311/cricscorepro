@@ -1,7 +1,7 @@
 // Moving the scoring of a match from one phone to another.
 import { getMatch, putDownloaded, type SavedMatch } from '../db/matches';
-import { api, signedInName } from './api';
-import { lock } from './locks';
+import { api, ApiError, signedInName } from './api';
+import { lock, lockCode, unlock } from './locks';
 import { sync } from './sync';
 
 /** fetch fails with a TypeError when there is no network; say that in plain words. */
@@ -31,4 +31,27 @@ export async function claim(code: string): Promise<SavedMatch> {
   return match;
 }
 
-export const takeBack = async (id: string) => claim((await newCode(id)).code);
+/** Cancels a code that nobody has used, so this phone carries on. */
+export async function cancelHandover(id: string) {
+  try {
+    await api('DELETE', `/matches/${id}/handover`);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'notScorer') {
+      lock(id, '');
+      throw new Error('The code has been used. Ask the new scorer for a code.', { cause: error });
+    }
+    needNetwork(error);
+  }
+  unlock(id);
+}
+
+/** Stops this phone at once if another one is scoring, before a ball is tapped. */
+export async function checkScorer(id: string) {
+  if (!signedInName() || lockCode(id) !== null) return;
+  try {
+    const { here } = await api<{ here: boolean }>('GET', `/matches/${id}/handover`);
+    if (!here) lock(id, '');
+  } catch {
+    // Offline, or not saved online yet: the upload is checked later anyway.
+  }
+}

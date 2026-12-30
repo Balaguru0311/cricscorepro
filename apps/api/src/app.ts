@@ -11,12 +11,13 @@ interface User { id: string; name: string }
 interface MatchRow {
   owner_id: string;
   scorer_id: string | null;
+  scorer_device: string | null;
   setup: string;
   updated_at: number;
   is_public: number;
 }
 
-const COLUMNS = 'owner_id, scorer_id, setup, updated_at, is_public';
+const COLUMNS = 'owner_id, scorer_id, scorer_device, setup, updated_at, is_public';
 const LIVE_FOR = 3 * 60 * 60 * 1000; // a match nobody has touched for this long is not shown as live
 const CODE_FOR = 10 * 60 * 1000;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // none that look alike
@@ -28,6 +29,11 @@ const reply = (data: unknown, status = 200, headers: Record<string, string> = {}
   });
 const fail = (status: number, error: string, code?: string) => reply({ error, code }, status);
 const scorerOf = (row: MatchRow) => row.scorer_id ?? row.owner_id;
+/** Each phone sends a random name for itself. */
+const deviceOf = (request: Request) => request.headers.get('x-device')?.slice(0, 64) || null;
+/** One account on one phone scores a match. Matches from before this have no phone until the next upload. */
+const isScorer = (row: MatchRow, user: User, request: Request) =>
+  scorerOf(row) === user.id && (!row.scorer_device || row.scorer_device === deviceOf(request));
 const findMatch = (db: Database, id: string) =>
   db.prepare(`SELECT ${COLUMNS} FROM matches WHERE id = ?`).bind(id).first<MatchRow>();
 
@@ -106,8 +112,8 @@ async function save(env: Env, user: User, id: string, request: Request) {
   if (!Array.isArray(events) || events.length > MAX_EVENTS) return fail(400, 'Bad event list');
 
   const found = await findMatch(db, id);
-  if (found && scorerOf(found) !== user.id) {
-    return fail(403, 'Someone else is scoring this match', 'notScorer');
+  if (found && !isScorer(found, user, request)) {
+    return fail(403, 'Another phone is scoring this match', 'notScorer');
   }
   if (found && found.updated_at > updatedAt) return reply({ stale: true }, 409);
 
@@ -124,12 +130,14 @@ async function save(env: Env, user: User, id: string, request: Request) {
   const statements = [
     db
       .prepare(
-        `INSERT INTO matches (id, owner_id, setup, updated_at, is_public, status, summary, seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO matches (id, owner_id, setup, updated_at, is_public, status, summary, seen_at, scorer_device)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET setup = excluded.setup, updated_at = excluded.updated_at, is_public = excluded.is_public,
          status = excluded.status, summary = COALESCE(excluded.summary, matches.summary),
-         seen_at = MAX(excluded.seen_at, matches.seen_at)`,
+         seen_at = MAX(excluded.seen_at, matches.seen_at),
+         scorer_device = COALESCE(matches.scorer_device, excluded.scorer_device)`,
       )
-      .bind(id, user.id, JSON.stringify(draft), updatedAt, isPublic, clean?.result ? 'done' : 'live', clean && JSON.stringify(clean), played ? Date.now() : 0),
+      .bind(id, user.id, JSON.stringify(draft), updatedAt, isPublic, clean?.result ? 'done' : 'live', clean && JSON.stringify(clean), played ? Date.now() : 0, deviceOf(request)),
   ];
   if (same < stored.results.length) {
     statements.push(db.prepare('DELETE FROM events WHERE match_id = ? AND seq >= ?').bind(id, same));
@@ -170,14 +178,18 @@ async function match(env: Env, user: User, id: string, method: string, request: 
   return reply(await readMatch(db, id, found, false));
 }
 
-/** The current scorer or the owner gets a short code for another phone to enter. */
-async function handover(env: Env, user: User, id: string) {
+/** Only the phone that is scoring may make a code, or cancel one that nobody has used. */
+async function handover(env: Env, user: User, id: string, request: Request) {
   const found = await findMatch(env.DB, id);
   if (!found) return fail(404, 'Save the match online first');
-  if (found.owner_id !== user.id && scorerOf(found) !== user.id) return fail(403, 'Only the scorer or owner can hand over');
-  const code = [...crypto.getRandomValues(new Uint8Array(6))].map((n) => CODE_LETTERS[n % 32]).join('');
+  if (request.method === 'GET') return reply({ here: isScorer(found, user, request) });
+  if (!isScorer(found, user, request)) return fail(403, 'Another phone is scoring this match', 'notScorer');
+  const code =
+    request.method === 'DELETE'
+      ? null
+      : [...crypto.getRandomValues(new Uint8Array(6))].map((n) => CODE_LETTERS[n % 32]).join('');
   await env.DB.prepare('UPDATE matches SET handover_code = ?, handover_expires = ? WHERE id = ?')
-    .bind(code, Date.now() + CODE_FOR, id)
+    .bind(code, code && Date.now() + CODE_FOR, id)
     .run();
   return reply({ code });
 }
@@ -187,9 +199,9 @@ async function claim(env: Env, user: User, request: Request) {
   if (typeof code !== 'string') return fail(400, 'Enter the code');
   // One statement, so that a code can be used only once.
   const taken = await env.DB.prepare(
-    'UPDATE matches SET scorer_id = ?, handover_code = NULL, handover_expires = NULL WHERE handover_code = ? AND handover_expires > ? RETURNING id',
+    'UPDATE matches SET scorer_id = ?, scorer_device = ?, handover_code = NULL, handover_expires = NULL WHERE handover_code = ? AND handover_expires > ? RETURNING id',
   )
-    .bind(user.id, code.trim().toUpperCase(), Date.now())
+    .bind(user.id, deviceOf(request), code.trim().toUpperCase(), Date.now())
     .first<{ id: string }>();
   if (!taken) return fail(404, 'That code is wrong or has run out');
   return reply(await readMatch(env.DB, taken.id, (await findMatch(env.DB, taken.id))!, false));
@@ -249,7 +261,7 @@ export async function handle(request: Request, env: Env, getKeys: GetKeys): Prom
     }
     if (pathname === '/api/handover' && method === 'POST') return await claim(env, user, request);
     const [, id, hand] = /^\/api\/matches\/([a-z0-9-]{3,40})(\/handover)?$/.exec(pathname) ?? [];
-    if (id && hand && method === 'POST') return await handover(env, user, id);
+    if (id && hand && ['GET', 'POST', 'DELETE'].includes(method)) return await handover(env, user, id, request);
     if (id && !hand) return await match(env, user, id, method, request);
     return fail(404, 'Not found');
   } catch (error) {
