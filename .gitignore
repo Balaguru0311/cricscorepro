@@ -3,3 +3,13 @@ dist/
 .env*
 .wrangler/
 .wrangler
+
+.dev.vars*
+client_secret*.json
+*.pem
+*.key
+*.sqlite
+*.sql.bak
+backups/
+*.log
+*.zip
