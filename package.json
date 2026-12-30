@@ -16,7 +16,7 @@
     "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint .",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
-    "deploy": "npm run build && npx wrangler@4 deploy",
+    "deploy": "npm run build && npm run db:migrate && npx wrangler@4 deploy",
     "preview": "npm run preview -w @cricscore/web",
     "db:migrate": "npx wrangler@4 d1 migrations apply cricscore-db --remote"
   },

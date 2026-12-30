@@ -40,7 +40,7 @@ Sign in from the History screen. `npm run dev` has no server, so sign-in shows a
 
 ## Live, Results and handover (step 7)
 
-Run the database update **before** deploying: `npm run db:migrate`, then `npm run deploy`.
+`npm run deploy` updates the database first (`db:migrate`) and then publishes. Answer yes if it asks.
 
 - **Live** tab: matches being played. **Results**: finished ones. No sign-in needed to watch.
 - Only a signed-in scorer's matches appear. A match is public unless you make it private
