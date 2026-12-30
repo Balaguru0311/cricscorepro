@@ -47,7 +47,6 @@ Run the database update **before** deploying: `npm run db:migrate`, then `npm ru
   (tick box at setup, More while scoring, or History).
 - A match with no new ball for 3 hours leaves the Live list.
 - Handover: More, Hand over scoring. The new scorer signs in, opens Live and enters the code.
-  Only one phone scores at a time; getting it back needs a code from the phone that is scoring.
 
 ## Put it on GitHub
 
