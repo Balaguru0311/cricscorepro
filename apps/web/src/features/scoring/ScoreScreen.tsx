@@ -3,7 +3,7 @@ import { replay, type Delivery, type MatchEvent } from '@cricscore/engine';
 import { deleteMatch, saveMatch, type SavedMatch } from '../../db/matches';
 import { useMatchStore } from '../../store/matchStore';
 import { newDraft, newId, openersEvent, otherSide, toMatchSetup } from '../setup/draft';
-import { checkScorer, handOver } from '../../online/handover';
+import { handOver } from '../../online/handover';
 import { lockCode, watchLocks } from '../../online/locks';
 import { OnlineStatus } from '../../online/OnlineStatus';
 import type { StepProps } from '../setup/types';
@@ -52,10 +52,6 @@ export function ScoreScreen({ draft, onChange, onResume }: StepProps & { onResum
       setError('Could not save this match to history.');
     });
   }, [draft, events]);
-
-  useEffect(() => {
-    if (draft.id) void checkScorer(draft.id);
-  }, [draft.id]);
 
   const why = (event: MatchEvent) => refusal(setup, state, event);
   /** Every change to the match goes through here. Returns the reason if refused. */
