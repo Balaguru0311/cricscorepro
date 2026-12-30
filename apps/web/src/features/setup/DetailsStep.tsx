@@ -62,6 +62,11 @@ export function DetailsStep({ draft, onChange }: StepProps) {
 
       <RulesPanel rules={draft.rules} onChange={(rules) => set({ rules })} />
 
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="h-4 w-4 accent-emerald-500" checked={draft.isPublic !== false} onChange={(e) => set({ isPublic: e.target.checked })} />
+        Show this match to everyone under Live and Results
+      </label>
+
       <ErrorNote message={error} />
       <button type="submit" className={primary}>Next: squads</button>
     </form>

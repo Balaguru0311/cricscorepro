@@ -9,7 +9,11 @@ export interface SavedMatch {
   events: MatchEvent[];
   /** The updatedAt that the server has. Different or missing means it still has to be sent. */
   syncedAt?: number;
+  /** Which kind of upload the server last got. Older ones are sent once more. */
+  sent?: number;
 }
+
+export const SENT = 2; // 2: includes the summary shown in Live and Results
 
 const STORE = 'matches';
 let opened: Promise<IDBDatabase> | null = null;
@@ -60,14 +64,16 @@ function setDeletions(ids: string[]) {
 
 export const forgetDeletion = (id: string) => setDeletions(pendingDeletions().filter((d) => d !== id));
 const changed = () => window.dispatchEvent(new Event('matches-changed'));
-const getMatch = (id: string) => run<SavedMatch | undefined>('readonly', (s) => s.get(id));
+export const getMatch = (id: string) => run<SavedMatch | undefined>('readonly', (s) => s.get(id));
 
 /** Saves only a real change, so that opening a match does not make it look newer. */
 export async function saveMatch(match: SavedMatch) {
   const old = await getMatch(match.id);
   const content = (m: SavedMatch) => JSON.stringify([m.draft, m.events]);
   if (old && content(old) === content(match)) return;
-  await run('readwrite', (s) => s.put(match));
+  // Always later than the copy before, even if it came from a phone whose clock is ahead.
+  const updatedAt = Math.max(match.updatedAt, (old?.updatedAt ?? 0) + 1);
+  await run('readwrite', (s) => s.put({ ...match, updatedAt }));
   forgetDeletion(match.id);
   changed();
 }
@@ -80,11 +86,11 @@ export async function deleteMatch(id: string) {
 
 export async function markSynced(id: string, updatedAt: number) {
   const match = await getMatch(id);
-  if (match?.updatedAt === updatedAt) await run('readwrite', (s) => s.put({ ...match, syncedAt: updatedAt }));
+  if (match?.updatedAt === updatedAt) await run('readwrite', (s) => s.put({ ...match, syncedAt: updatedAt, sent: SENT }));
 }
 
 export const putDownloaded = (match: SavedMatch) =>
-  run('readwrite', (s) => s.put({ ...match, syncedAt: match.updatedAt }));
+  run('readwrite', (s) => s.put({ ...match, syncedAt: match.updatedAt, sent: SENT }));
 
 export const listMatches = async () => {
   const all = await run<SavedMatch[]>('readonly', (s) => s.getAll());

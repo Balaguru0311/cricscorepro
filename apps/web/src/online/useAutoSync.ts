@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
-import { sync } from './sync';
+import { pending, sync } from './sync';
 
-/** Saves online on opening, on reconnecting and a few seconds after each change. */
+/** Syncs on opening and on reconnecting, and sends each change after a second. */
 export function useAutoSync(currentId: string) {
   useEffect(() => {
     let timer: number | undefined;
     const soon = () => {
+      pending();
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => void sync(currentId), 3000);
+      timer = window.setTimeout(() => void sync(currentId, false), 1000);
     };
     const now = () => void sync(currentId);
     now();

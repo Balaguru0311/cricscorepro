@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { deleteMatch, listMatches, type SavedMatch } from '../../db/matches';
+import { deleteMatch, listMatches, saveMatch, type SavedMatch } from '../../db/matches';
 import { Scorecard } from '../scoring/Scorecard';
 import { Account } from '../../online/Account';
 import { startedAt } from '../setup/draft';
@@ -27,6 +27,11 @@ export function HistoryScreen({ currentId, onResume }: { currentId: string; onRe
   const remove = (match: SavedMatch) => {
     if (!window.confirm('Delete this match for good?')) return;
     void deleteMatch(match.id).then(() => setVersion((v) => v + 1));
+  };
+
+  const togglePublic = (match: SavedMatch) => {
+    const draft = { ...match.draft, isPublic: match.draft.isPublic === false };
+    void saveMatch({ id: match.id, updatedAt: Date.now(), draft, events: match.events }).then(() => setVersion((v) => v + 1));
   };
 
   if (viewing) {
@@ -61,10 +66,16 @@ export function HistoryScreen({ currentId, onResume }: { currentId: string; onRe
               <p key={line}>{line}</p>
             ))}
             <p className="text-emerald-400">{s.result ?? (current ? 'Being scored now' : 'Not finished')}</p>
-            <div className="flex gap-2 pt-1">
+            {match.draft.isPublic === false && <p className="text-xs text-amber-400">Private</p>}
+            <div className="flex flex-wrap gap-2 pt-1">
               <button type="button" className={secondary} onClick={() => setViewing(match)}>Scorecard</button>
               {!current && !s.result && (
                 <button type="button" className={secondary} onClick={() => onResume(match)}>Resume</button>
+              )}
+              {!current && (
+                <button type="button" className={secondary} onClick={() => togglePublic(match)}>
+                  {match.draft.isPublic === false ? 'Make public' : 'Make private'}
+                </button>
               )}
               {!current && (
                 <button type="button" className={`${secondary} text-red-400`} onClick={() => remove(match)}>Delete</button>

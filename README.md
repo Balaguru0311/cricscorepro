@@ -25,7 +25,7 @@ The app must be served over https to install, so host it first (free Cloudflare 
 
 Open the address it prints on your phone.
 Android (Chrome): menu, then Install app or Add to Home screen. iPhone (Safari): Share, then Add to Home Screen.
-Matches are kept on each phone separately until step 6.
+Matches stay on the phone unless you sign in.
 
 ## Online saving (step 6)
 
@@ -37,6 +37,16 @@ Once, before the next deploy:
 3. `npm run db:migrate`, then `npm run deploy`.
 
 Sign in from the History screen. `npm run dev` has no server, so sign-in shows as unavailable there.
+
+## Live, Results and handover (step 7)
+
+Run the database update **before** deploying: `npm run db:migrate`, then `npm run deploy`.
+
+- **Live** tab: matches being played. **Results**: finished ones. No sign-in needed to watch.
+- Only a signed-in scorer's matches appear. A match is public unless you make it private
+  (tick box at setup, More while scoring, or History).
+- A match with no new ball for 3 hours leaves the Live list.
+- Handover: More, Hand over scoring. The new scorer signs in, opens Live and enters the code.
 
 ## Put it on GitHub
 
@@ -78,9 +88,10 @@ The Actions tab on GitHub then runs `npm run check` on every push.
 | apps/web/src/db/matches.ts | Match history in IndexedDB |
 | apps/web/src/features/matches | History list and saved scorecards |
 | apps/web/pwa, public | Offline support, app name and icons |
-| apps/api/src | Server: sign-in and saving matches |
+| apps/api/src | Server: sign-in, saving matches, live rooms |
+| apps/web/src/features/live | Live and Results lists, watching a match, taking over |
 | apps/api/migrations | Database tables |
-| apps/web/src/online | Sign-in button and syncing |
+| apps/web/src/online | Sign-in button, syncing and handover |
 | wrangler.jsonc | Hosting settings for Cloudflare |
 | apps/web/test | Tests for the setup checks and a short full match |
 | apps/web/vite.config.ts | Build tool with React and Tailwind |
