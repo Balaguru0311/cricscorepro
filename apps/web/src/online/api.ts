@@ -5,10 +5,26 @@ export class ApiError extends Error {
   }
 }
 
+const DEVICE = 'cricscore2_device';
+let device = '';
+
+/** A random name for this phone, so the server can tell two phones on one account apart. */
+function deviceId() {
+  if (device) return device;
+  const fresh = crypto.randomUUID();
+  try {
+    device = localStorage.getItem(DEVICE) ?? fresh;
+    localStorage.setItem(DEVICE, device);
+  } catch {
+    device = fresh;
+  }
+  return device;
+}
+
 export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : undefined,
+    headers: { 'x-device': deviceId(), ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = (await response.json()) as T & { error?: string; code?: string };
