@@ -4,6 +4,7 @@ import { replay, type MatchEvent, type MatchSetup } from '@cricscore/engine';
 import { chase, nextNeed, oversText, refusal, withTeamNames } from '../src/features/scoring/model';
 import { summary } from '../src/features/matches/summary';
 import { planSync } from '../src/online/plan';
+import { liveAddress } from '../src/features/live/publicApi';
 import { newDraft } from '../src/features/setup/draft';
 
 const setup: MatchSetup = {
@@ -54,4 +55,9 @@ test('sync sends changes and fetches only what is safe to replace', () => {
     'c',
   );
   assert.deepEqual(plan, { upload: ['a'], download: ['b', 'd'] });
+});
+
+test('the live address follows the page address', () => {
+  assert.equal(liveAddress('abc', { protocol: 'https:', host: 'x.dev' }), 'wss://x.dev/api/public/matches/abc/live');
+  assert.equal(liveAddress('abc', { protocol: 'http:', host: 'localhost:5173' }), 'ws://localhost:5173/api/public/matches/abc/live');
 });

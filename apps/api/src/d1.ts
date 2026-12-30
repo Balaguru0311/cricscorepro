@@ -11,7 +11,13 @@ export interface Database {
   batch(statements: Statement[]): Promise<unknown>;
 }
 
+export interface Rooms {
+  idFromName(name: string): unknown;
+  get(id: unknown): { fetch(input: string | Request, init?: RequestInit): Promise<Response> };
+}
+
 export interface Env {
   DB: Database;
+  ROOMS: Rooms;
   GOOGLE_CLIENT_ID: string;
 }

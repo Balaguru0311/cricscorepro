@@ -1,6 +1,6 @@
 // Calls to the server.
 export class ApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly code?: string) {
     super(message);
   }
 }
@@ -11,8 +11,8 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: st
     headers: body ? { 'content-type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const data = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new ApiError(response.status, data.error ?? 'Request failed');
+  const data = (await response.json()) as T & { error?: string; code?: string };
+  if (!response.ok) throw new ApiError(response.status, data.error ?? 'Request failed', data.code);
   return data;
 }
 

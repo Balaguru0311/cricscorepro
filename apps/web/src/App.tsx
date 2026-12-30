@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SavedMatch } from './db/matches';
 import { HistoryScreen } from './features/matches/HistoryScreen';
+import { LiveScreen } from './features/live/LiveScreen';
 import { ScoreScreen } from './features/scoring/ScoreScreen';
 import { DetailsStep } from './features/setup/DetailsStep';
 import type { Draft } from './features/setup/draft';
@@ -14,41 +15,47 @@ const screens = {
   details: ['Match details', DetailsStep],
   squads: ['Team squads', SquadStep],
   openers: ['Opening players', OpenersStep],
-  ready: ['Live match', ScoreScreen],
+  ready: ['Live match', null],
 } as const;
+
+const tabs = [['match', 'Match'], ['live', 'Live'], ['history', 'History']] as const;
+type Tab = (typeof tabs)[number][0];
 
 export function App() {
   const [draft, setDraft] = useState<Draft>(loadDraft);
-  const [history, setHistory] = useState(false);
+  const [tab, setTab] = useState<Tab>('match');
   const load = useMatchStore((s) => s.load);
   useEffect(() => saveDraft(draft), [draft]);
-  const [title, Screen] = screens[draft.step];
+  const [title, Setup] = screens[draft.step];
   const currentId = draft.step === 'ready' ? draft.id : '';
   useAutoSync(currentId);
 
   const resume = (match: SavedMatch) => {
     load(match.events);
     setDraft(match.draft);
-    setHistory(false);
+    setTab('match');
   };
 
   return (
     <div className="min-h-screen bg-slate-950 p-3 text-slate-100">
       <main className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
-        <header className="flex items-start justify-between gap-2">
+        <header className="space-y-3">
           <div>
             <h1 className="text-lg font-bold text-emerald-400">CricScore Pro</h1>
-            <p className="text-xs text-slate-400">{history ? 'Match history' : title}</p>
+            <p className="text-xs text-slate-400">{tab === 'match' ? title : tab === 'live' ? 'Live and results' : 'Match history'}</p>
           </div>
-          <button type="button" className="rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold" onClick={() => setHistory(!history)}>
-            {history ? 'Back to match' : 'History'}
-          </button>
+          <nav className="grid grid-cols-3 gap-2">
+            {tabs.map(([key, label]) => (
+              <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} className={`rounded-xl border px-3 py-2 text-xs font-semibold ${tab === key ? 'border-emerald-500 text-emerald-400' : 'border-slate-700'}`} onClick={() => setTab(key)}>
+                {label}
+              </button>
+            ))}
+          </nav>
         </header>
-        {history ? (
-          <HistoryScreen currentId={currentId} onResume={resume} />
-        ) : (
-          <Screen draft={draft} onChange={setDraft} />
-        )}
+        {tab === 'history' && <HistoryScreen currentId={currentId} onResume={resume} />}
+        {tab === 'live' && <LiveScreen onResume={resume} />}
+        {tab === 'match' &&
+          (Setup ? <Setup draft={draft} onChange={setDraft} /> : <ScoreScreen draft={draft} onChange={setDraft} onResume={resume} />)}
       </main>
     </div>
   );

@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { replay, type Delivery, type MatchEvent } from '@cricscore/engine';
-import { deleteMatch, saveMatch } from '../../db/matches';
+import { deleteMatch, saveMatch, type SavedMatch } from '../../db/matches';
 import { useMatchStore } from '../../store/matchStore';
 import { newDraft, newId, openersEvent, otherSide, toMatchSetup } from '../setup/draft';
+import { handOver } from '../../online/handover';
+import { lockCode, watchLocks } from '../../online/locks';
+import { OnlineStatus } from '../../online/OnlineStatus';
 import type { StepProps } from '../setup/types';
 import { ErrorNote, primary, secondary } from '../setup/ui';
 import { ExtraSheet, OverthrowSheet, WicketSheet, type ExtraKind } from './BallSheets';
 import { currentInnings, nextNeed, refusal, withTeamNames } from './model';
+import { HandedOver } from './HandedOver';
 import { AddPlayerSheet, OversSheet, PickPlayer } from './PlayerSheets';
 import { Scorecard } from './Scorecard';
 import { ScorePanel } from './ScorePanel';
@@ -21,11 +25,12 @@ type Open =
 
 const runButton = 'rounded-xl bg-slate-800 py-4 text-lg font-bold hover:bg-slate-700';
 
-export function ScoreScreen({ draft, onChange }: StepProps) {
+export function ScoreScreen({ draft, onChange, onResume }: StepProps & { onResume: (match: SavedMatch) => void }) {
   const { events, add, undo, clear } = useMatchStore();
   const [open, setOpen] = useState<Open>(null);
   const [tab, setTab] = useState<'score' | 'card'>('score');
   const [error, setError] = useState<string | null>(null);
+  const locked = useSyncExternalStore(watchLocks, () => lockCode(draft.id));
 
   const setup = useMemo(() => toMatchSetup(draft), [draft]);
   const state = useMemo(() => replay(setup, [openersEvent(draft), ...events]), [setup, draft, events]);
@@ -82,6 +87,29 @@ export function ScoreScreen({ draft, onChange }: StepProps) {
     clear();
     onChange(newDraft());
   };
+
+  const pickVisibility = () => {
+    setOpen(null);
+    onChange({ ...draft, isPublic: draft.isPublic === false });
+  };
+
+  const passOn = () => {
+    setOpen(null);
+    setError(null);
+    handOver(draft.id).catch((problem: unknown) => {
+      setError(problem instanceof Error ? problem.message : 'Could not hand over.');
+    });
+  };
+
+  if (locked !== null) {
+    return (
+      <div className="space-y-3">
+        <ScorePanel state={state} teams={draft.teams} perOver={rules.ballsPerOver} />
+        <HandedOver id={draft.id} code={locked} onResume={onResume} />
+        <button type="button" className={`${secondary} w-full`} onClick={newMatch}>Start a new match</button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -143,6 +171,8 @@ export function ScoreScreen({ draft, onChange }: StepProps) {
           <button type="button" className={secondary} onClick={() => setOpen({ name: 'more' })}>More</button>
         )}
       </div>
+
+      <OnlineStatus isPublic={draft.isPublic !== false} done={!!state.result} />
 
       {need === 'batter' && (
         <PickPlayer title="Next batter" players={batting.filter((p) => p !== inn.striker && p !== inn.nonStriker)} type="batterIn" why={why} onPick={pick}>
@@ -216,6 +246,10 @@ export function ScoreScreen({ draft, onChange }: StepProps) {
           {state.innings.length === 1 && !inn.complete && (
             <button type="button" className={`${secondary} w-full`} onClick={() => setOpen({ name: 'overs' })}>Change overs</button>
           )}
+          <button type="button" className={`${secondary} w-full`} onClick={() => pickVisibility()}>
+            {draft.isPublic === false ? 'Show this match to everyone' : 'Make this match private'}
+          </button>
+          <button type="button" className={`${secondary} w-full`} onClick={passOn}>Hand over scoring</button>
           <button type="button" className={`${secondary} w-full text-red-400`} onClick={newMatch}>Leave this match and start a new one</button>
         </Sheet>
       )}

@@ -17,6 +17,9 @@
       "migrations_dir": "apps/api/migrations"
     }
   ],
+  // One "live room" per match passes each new score to the people watching it.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "LiveRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
   "vars": {
     // From Google Cloud console. It is public, not a secret.
     "GOOGLE_CLIENT_ID": "536826014636-hduarododfcraq0e6cu14mchsbaii5mo.apps.googleusercontent.com"

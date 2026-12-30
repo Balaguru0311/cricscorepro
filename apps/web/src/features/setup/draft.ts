@@ -19,6 +19,8 @@ export interface Draft {
   squads: Record<Side, string[]>;
   commonPlayer: string;
   openers: Openers;
+  /** False hides the match from other people. Missing means shown. */
+  isPublic?: boolean;
 }
 
 export const emptyOpeners: Openers = { striker: '', nonStriker: '', bowler: '', keeper: '' };
