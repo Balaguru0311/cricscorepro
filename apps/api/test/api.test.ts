@@ -8,7 +8,7 @@ import type { Database, Env, Statement } from '../src/d1';
 
 function database(): Database {
   const db = new DatabaseSync(':memory:');
-  for (const file of ['0001_init.sql', '0002_live_and_handover.sql', '0003_one_scoring_phone.sql']) {
+  for (const file of ['0001_init.sql', '0002_live_and_handover.sql', '0003_one_scoring_phone.sql', '0004_player_links.sql']) {
     db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
   }
   const statement = (sql: string, values: SQLInputValue[] = []): Statement => ({
@@ -30,6 +30,7 @@ interface Saved {
   matches: unknown[];
   draft: { notes?: string };
   code: string;
+  guest?: boolean;
 }
 
 async function setup() {
@@ -182,4 +183,17 @@ test('only one phone scores, even on the same account, and a code is needed to m
   const third = (await on('old', 'POST', code, {})).data.code;
   await on('old', 'DELETE', code);
   assert.equal((await on('new', 'POST', '/api/handover', { code: third })).status, 404);
+});
+
+test('player name changes are kept per account, and a taken-over match is marked as a guest', async () => {
+  const { call, signIn } = await setup();
+  const me = await signIn('bala');
+  const friend = await signIn('friend');
+  await call('PUT', '/api/players', { links: { ravi: { to: 'Ravi K', at: 1 } } }, me);
+  assert.deepEqual((await call('GET', '/api/players', undefined, me)).data, { links: { ravi: { to: 'Ravi K', at: 1 } } });
+  assert.deepEqual((await call('GET', '/api/players', undefined, friend)).data, { links: {} });
+  assert.equal((await call('GET', '/api/players')).status, 401);
+  await call('PUT', '/api/matches/abc-1', shared(1, [1]), me);
+  const { code } = (await call('POST', '/api/matches/abc-1/handover', {}, me)).data;
+  assert.equal((await call('POST', '/api/handover', { code }, friend)).data.guest, true);
 });

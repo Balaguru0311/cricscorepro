@@ -1,5 +1,6 @@
 // Everything the setup screens collect, and the checks on it. No React here, so it can be tested.
 import { replay, RuleError, type MatchEvent, type MatchRules, type MatchSetup, type Side } from '@cricscore/engine';
+import { nameKey } from '../players/names';
 
 export const MAX_SQUAD = 15;
 export const MAX_OVERS = 50;
@@ -21,6 +22,7 @@ export interface Draft {
   openers: Openers;
   /** False hides the match from other people. Missing means shown. */
   isPublic?: boolean;
+  tournament?: string;
 }
 
 export const emptyOpeners: Openers = { striker: '', nonStriker: '', bowler: '', keeper: '' };
@@ -51,7 +53,7 @@ export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(
 export const startedAt = (id: string) => parseInt(id, 36);
 
 export const cleanName = (name: string) => name.trim().replace(/\s+/g, ' ');
-export const sameName = (a: string, b: string) => cleanName(a).toLowerCase() === cleanName(b).toLowerCase();
+export const sameName = (a: string, b: string) => nameKey(cleanName(a)) === nameKey(cleanName(b));
 export const otherSide = (side: Side): Side => (side === 'A' ? 'B' : 'A');
 
 export const battingFirst = (d: Draft): Side => (d.tossDecision === 'bat' ? d.tossWinner : otherSide(d.tossWinner));

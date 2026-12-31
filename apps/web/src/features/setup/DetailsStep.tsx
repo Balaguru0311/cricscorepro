@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { usePlayers } from '../players/usePlayers';
 import { detailsError, emptyOpeners, MAX_OVERS } from './draft';
 import { RulesPanel } from './RulesPanel';
 import type { StepProps } from './types';
@@ -6,6 +7,8 @@ import { ErrorNote, Field, input, primary } from './ui';
 
 export function DetailsStep({ draft, onChange }: StepProps) {
   const [error, setError] = useState<string | null>(null);
+  const { matches } = usePlayers();
+  const tournaments = [...new Set(matches.flatMap((m) => (m.draft.tournament ? [m.draft.tournament] : [])))];
   const set = (patch: Partial<typeof draft>) => {
     setError(null);
     onChange({ ...draft, ...patch });
@@ -52,6 +55,14 @@ export function DetailsStep({ draft, onChange }: StepProps) {
           value={draft.rules.overs || ''}
           onChange={(e) => set({ rules: { ...draft.rules, overs: Number(e.target.value) } })}
         />
+      </Field>
+      <Field label="Tournament (optional)">
+        <input className={input} list="tournaments" value={draft.tournament ?? ''} onChange={(e) => set({ tournament: e.target.value })} />
+        <datalist id="tournaments">
+          {tournaments.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
       </Field>
       <Field label="Venue">
         <input className={input} value={draft.venue} onChange={(e) => set({ venue: e.target.value })} />

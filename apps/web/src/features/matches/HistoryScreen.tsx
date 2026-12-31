@@ -61,6 +61,7 @@ export function HistoryScreen({ currentId, onResume }: { currentId: string; onRe
             <p className="font-bold">{s.title}</p>
             <p className="text-xs text-slate-400">
               {new Date(startedAt(match.id)).toLocaleDateString()}
+              {match.draft.tournament && ` · ${match.draft.tournament}`}
               {match.draft.venue && ` · ${match.draft.venue}`}
             </p>
             {s.scores.map((line) => (

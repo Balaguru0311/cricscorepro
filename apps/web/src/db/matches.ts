@@ -11,6 +11,8 @@ export interface SavedMatch {
   syncedAt?: number;
   /** Which kind of upload the server last got. Older ones are sent once more. */
   sent?: number;
+  /** Another account started this match, so it is not counted in this scorer's statistics. */
+  guest?: boolean;
 }
 
 export const SENT = 2; // 2: includes the summary shown in Live and Results
@@ -73,7 +75,7 @@ export async function saveMatch(match: SavedMatch) {
   if (old && content(old) === content(match)) return;
   // Always later than the copy before, even if it came from a phone whose clock is ahead.
   const updatedAt = Math.max(match.updatedAt, (old?.updatedAt ?? 0) + 1);
-  await run('readwrite', (s) => s.put({ ...match, updatedAt }));
+  await run('readwrite', (s) => s.put({ ...match, updatedAt, guest: old?.guest }));
   forgetDeletion(match.id);
   changed();
 }

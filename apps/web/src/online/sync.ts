@@ -1,5 +1,7 @@
 import { forgetDeletion, listMatches, markSynced, pendingDeletions, putDownloaded, SENT, type SavedMatch } from '../db/matches';
 import { summary } from '../features/matches/summary';
+import { linksDirty, loadLinks, storeLinks } from '../features/players/links';
+import { mergeLinks, type Links } from '../features/players/names';
 import { api, ApiError, rememberName, signedInName } from './api';
 import { lock, lockCode } from './locks';
 import { planSync, type Stamp } from './plan';
@@ -34,6 +36,22 @@ function headline(match: SavedMatch) {
   }
 }
 
+/** Renames and merges made on any of this account's phones are combined. */
+async function syncPlayers() {
+  linksDirty(false);
+  try {
+    const remote = (await api<{ links: Links }>('GET', '/players')).links;
+    const local = loadLinks();
+    const links = mergeLinks(remote, local);
+    const differs = (from: Links) => Object.keys(links).some((k) => from[k]?.at !== links[k]!.at);
+    if (differs(remote)) await api('PUT', '/players', { links });
+    if (differs(local)) storeLinks(links);
+  } catch (error) {
+    linksDirty(true);
+    throw error;
+  }
+}
+
 /** With pull off it only sends, which keeps scoring light on the network and the server. */
 async function once(currentId: string, pull: boolean) {
   for (const id of pendingDeletions()) {
@@ -45,6 +63,7 @@ async function once(currentId: string, pull: boolean) {
     }
     forgetDeletion(id);
   }
+  if (pull || linksDirty()) await syncPlayers();
   const local = await listMatches();
   const remote = pull ? (await api<{ matches: Stamp[] }>('GET', '/matches')).matches : [];
   const { upload, download } = planSync(local, remote, pendingDeletions(), currentId);
