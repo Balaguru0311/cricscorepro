@@ -55,6 +55,8 @@ Sign in from the History screen. `npm run dev` has no server, so sign-in shows a
 - A typed name that is taken or looks alike asks whether it is the same person.
 - A player's profile can be renamed, or merged with a second entry for the same person.
 
+A finished match's scorecard has **Match awards**: player of the match, best batter and best bowler.
+
 ## Put it on GitHub
 
 Run `npm install` first: it creates `package-lock.json`, which must be committed.

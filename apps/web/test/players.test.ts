@@ -4,6 +4,8 @@ import type { MatchEvent } from '@cricscore/engine';
 import type { SavedMatch } from '../src/db/matches';
 import { checkName, currentName, freeNames, looksAlike, mergeLinks, nameKey, relink, separate } from '../src/features/players/names';
 import { dayOf, inFilter, playerStats } from '../src/features/players/stats';
+import { awards, performances } from '../src/features/scoring/awards';
+import { summary } from '../src/features/matches/summary';
 import { newDraft } from '../src/features/setup/draft';
 
 test('one name is one person, whatever the capitals and spaces', () => {
@@ -61,4 +63,15 @@ test('day, month and tournament filters pick the matches', () => {
   assert.equal(inFilter(m, { by: 'day', value: '2026-12-29' }), false);
   assert.equal(inFilter(m, { by: 'month', value: '2026-12' }), true);
   assert.equal(inFilter(m, { by: 'tournament', value: 'CUP' }), true);
+});
+
+test('awards come only when the match is finished, and count fielding', () => {
+  assert.equal(awards(summary(match([ball(4)])).state), null);
+  const { state } = summary(match(finished));
+  const found = awards(state)!;
+  assert.deepEqual([found.batter?.name, found.player?.name], ['Ravi', 'Ravi']);
+  assert.equal(found.bowler?.name, 'Ravi');
+  const caught: MatchEvent = { type: 'delivery', runs: 0, wicket: { kind: 'caught', fielder: 'Siva' } };
+  const out = summary(match([caught])).state;
+  assert.equal(performances(out).find((p) => p.name === 'Siva')!.fielding, 1);
 });
