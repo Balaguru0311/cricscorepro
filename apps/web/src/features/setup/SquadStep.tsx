@@ -1,21 +1,34 @@
 import { useState, type FormEvent } from 'react';
 import type { Side } from '@cricscore/engine';
-import { addPlayer, cleanName, movePlayer, otherSide, removePlayer, renamePlayer, sameName, setCommonPlayer, squadError } from './draft';
+import { addPlayer, cleanName, movePlayer, otherSide, removePlayer, renamePlayer, setCommonPlayer, squadError } from './draft';
 import { PlayerRow } from './PlayerRow';
-import { knownPlayers, lastSquad, rememberSquads, renameSaved } from './storage';
+import { namesIn } from '../players/directory';
+import { changeLinks } from '../players/links';
+import { NameCheck, question, type Question } from '../players/NameCheck';
+import { currentName, personKey, relink } from '../players/names';
+import { usePlayers } from '../players/usePlayers';
+import { lastSquad, rememberSquads, renameSaved } from './storage';
 import type { StepProps } from './types';
 import { ErrorNote, IconButton, input, primary, secondary } from './ui';
 
 export function SquadStep({ draft, onChange }: StepProps) {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(knownPlayers);
+  const { matches, links, people } = usePlayers();
+  const [asking, setAsking] = useState<{ q: Question; target: Side | 'common' } | null>(null);
 
   const inMatch = [...draft.squads.A, ...draft.squads.B, draft.commonPlayer].filter(Boolean);
-  const available = saved.filter((p) => !inMatch.some((q) => sameName(p, q)));
+  const playing = new Set(inMatch.map((p) => personKey(p, links)));
+  const available = people.filter((p) => !playing.has(personKey(p, links)));
 
-  const add = (side: Side, player: string) => {
-    const result = addPlayer(draft, side, player);
+  /** Adds under this exact name, once it is known who is meant. */
+  const add = (target: Side | 'common', player: string) => {
+    setAsking(null);
+    if (playing.has(personKey(player, links))) {
+      setError(`${currentName(player, links)} is already playing.`);
+      return;
+    }
+    const result = target === 'common' ? setCommonPlayer(draft, player) : addPlayer(draft, target, player);
     if (typeof result === 'string') {
       setError(result);
       return;
@@ -23,6 +36,16 @@ export function SquadStep({ draft, onChange }: StepProps) {
     setError(null);
     setName('');
     onChange(result);
+  };
+
+  /** A typed name is checked against known players first. */
+  const addTyped = (target: Side | 'common') => {
+    const typed = cleanName(name);
+    const q = typed ? question(typed, people, links) : null;
+    if (q && !(q.same && playing.has(personKey(q.same, links)))) {
+      setError(null);
+      setAsking({ q, target });
+    } else add(target, typed);
   };
 
   const move = (side: Side, player: string) => {
@@ -36,14 +59,23 @@ export function SquadStep({ draft, onChange }: StepProps) {
   };
 
   const rename = (from: string, to: string) => {
+    const next = cleanName(to);
+    const key = personKey(from, links);
+    if (people.some((p) => personKey(p, links) === personKey(next, links) && personKey(p, links) !== key)) {
+      setError(`${next} is already in your players. Remove this one and pick ${next} from the list.`);
+      return false;
+    }
     const result = renamePlayer(draft, from, to);
     if (typeof result === 'string') {
       setError(result);
       return false;
     }
     setError(null);
-    renameSaved(from, cleanName(to));
-    setSaved(knownPlayers());
+    renameSaved(from, next);
+    // Someone with earlier matches keeps one record under the new name.
+    if (next && matches.some((m) => namesIn(m).some((n) => personKey(n, links) === key))) {
+      changeLinks(relink(links, from, next, Date.now()));
+    }
     onChange(result);
     return true;
   };
@@ -52,7 +84,8 @@ export function SquadStep({ draft, onChange }: StepProps) {
 
   const loadLast = (side: Side) => {
     let next = draft;
-    for (const player of lastSquad(draft.teams[side])) {
+    for (const old of lastSquad(draft.teams[side])) {
+      const player = currentName(old, links);
       const result = addPlayer(next, side, player);
       if (typeof result !== 'string') next = result;
     }
@@ -71,15 +104,26 @@ export function SquadStep({ draft, onChange }: StepProps) {
   return (
     <div className="space-y-4">
       <form onSubmit={submitName} className="space-y-2">
-        <input className={input} placeholder="New player name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className={input} placeholder="New player name" value={name} onChange={(e) => { setName(e.target.value); setAsking(null); }} />
         <div className="grid grid-cols-2 gap-2">
           {(['A', 'B'] as const).map((side) => (
-            <button key={side} type="button" className={secondary} onClick={() => add(side, name)}>
+            <button key={side} type="button" className={secondary} onClick={() => addTyped(side)}>
               Add to {draft.teams[side]}
             </button>
           ))}
         </div>
       </form>
+      {asking && (
+        <NameCheck
+          q={asking.q}
+          people={people}
+          links={links}
+          onUse={(player) => add(asking.target, player)}
+          onNew={(player) => add(asking.target, player)}
+          onDifferent={() => setAsking({ ...asking, q: { ...asking.q, different: true } })}
+          onCancel={() => setAsking(null)}
+        />
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         {(['A', 'B'] as const).map((side) => (
@@ -130,7 +174,7 @@ export function SquadStep({ draft, onChange }: StepProps) {
             onRemove={() => onChange(setCommonPlayer(draft, ''))}
           />
         ) : (
-          <button type="button" className={secondary} disabled={!name.trim()} onClick={() => { onChange(setCommonPlayer(draft, name)); setName(''); setError(null); }}>
+          <button type="button" className={secondary} disabled={!name.trim()} onClick={() => addTyped('common')}>
             {name.trim() ? `Make ${name.trim()} the common player` : 'Type a name above first'}
           </button>
         )}

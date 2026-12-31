@@ -175,7 +175,7 @@ async function match(env: Env, user: User, id: string, method: string, request: 
   }
   if (method !== 'GET' || !found) return fail(404, 'Not found');
   if (found.owner_id !== user.id && scorerOf(found) !== user.id) return fail(403, 'This match belongs to someone else');
-  return reply(await readMatch(db, id, found, false));
+  return reply({ ...(await readMatch(db, id, found, false)), guest: found.owner_id !== user.id });
 }
 
 /** Only the phone that is scoring may make a code, or cancel one that nobody has used. */
@@ -204,7 +204,25 @@ async function claim(env: Env, user: User, request: Request) {
     .bind(user.id, deviceOf(request), code.trim().toUpperCase(), Date.now())
     .first<{ id: string }>();
   if (!taken) return fail(404, 'That code is wrong or has run out');
-  return reply(await readMatch(env.DB, taken.id, (await findMatch(env.DB, taken.id))!, false));
+  const row = (await findMatch(env.DB, taken.id))!;
+  return reply({ ...(await readMatch(env.DB, taken.id, row, false)), guest: row.owner_id !== user.id });
+}
+
+/** The signed-in account's renamed and merged player names. */
+async function players(db: Database, user: User, method: string, request: Request) {
+  if (method === 'PUT') {
+    const text = await request.text();
+    if (text.length > MAX_BODY) return fail(413, 'Too many player changes');
+    const { links } = JSON.parse(text) as { links?: unknown };
+    if (!links || typeof links !== 'object' || Array.isArray(links)) return fail(400, 'Not a player list');
+    await db
+      .prepare('INSERT INTO player_links (user_id, data) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data')
+      .bind(user.id, JSON.stringify(links))
+      .run();
+    return reply({ saved: true });
+  }
+  const row = await db.prepare('SELECT data FROM player_links WHERE user_id = ?').bind(user.id).first<{ data: string }>();
+  return reply({ links: row ? (JSON.parse(row.data) as unknown) : {} });
 }
 
 /** Viewing needs no sign-in. */
@@ -259,6 +277,7 @@ export async function handle(request: Request, env: Env, getKeys: GetKeys): Prom
         .all<{ id: string; updatedAt: number }>();
       return reply({ matches: list.results });
     }
+    if (pathname === '/api/players' && (method === 'GET' || method === 'PUT')) return await players(env.DB, user, method, request);
     if (pathname === '/api/handover' && method === 'POST') return await claim(env, user, request);
     const [, id, hand] = /^\/api\/matches\/([a-z0-9-]{3,40})(\/handover)?$/.exec(pathname) ?? [];
     if (id && hand && ['GET', 'POST', 'DELETE'].includes(method)) return await handover(env, user, id, request);

@@ -49,6 +49,12 @@ Sign in from the History screen. `npm run dev` has no server, so sign-in shows a
 - Handover: More, Hand over scoring. The new scorer signs in, opens Live and enters the code.
   Only one phone scores at a time; getting it back needs a code from the phone that is scoring.
 
+## Players and statistics (step 8)
+
+- **Players** tab: figures from finished matches you started, filtered by day, month or tournament.
+- A typed name that is taken or looks alike asks whether it is the same person.
+- A player's profile can be renamed, or merged with a second entry for the same person.
+
 ## Put it on GitHub
 
 Run `npm install` first: it creates `package-lock.json`, which must be committed.
