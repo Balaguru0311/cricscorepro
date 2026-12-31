@@ -1,6 +1,7 @@
 import type { BatterStats, MatchState, Side } from '@cricscore/engine';
 import { useState } from 'react';
 import { BallRow } from './BallBox';
+import { MatchAwards } from './MatchAwards';
 import { extrasTotal, oversText, runRate, strikeRate } from './model';
 
 /** A batter's figures. Tapping the name shows their balls underneath. */
@@ -38,6 +39,7 @@ function BatterRow({ name, batter: b }: { name: string; batter: BatterStats }) {
 export function Scorecard({ state, teams, perOver }: { state: MatchState; teams: Record<Side, string>; perOver: number }) {
   return (
     <div className="space-y-5 text-sm">
+      <MatchAwards state={state} teams={teams} perOver={perOver} />
       {state.innings.map((inn) => (
         <section key={inn.side} className="space-y-2">
           <h3 className="font-bold text-emerald-400">
