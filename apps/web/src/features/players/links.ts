@@ -1,5 +1,5 @@
 // Renames and merges, kept on this phone and copied online with the matches.
-import type { Links } from './names';
+import { relink, type Links } from './names';
 
 const KEY = 'cricscore2_links';
 const DIRTY = 'cricscore2_links_dirty';
@@ -37,3 +37,6 @@ export function changeLinks(links: Links) {
   storeLinks(links);
   window.dispatchEvent(new Event('matches-changed'));
 }
+
+/** Gives a person a new name, here and online. The time is read here, outside any screen's drawing. */
+export const renamePerson = (links: Links, from: string, to: string) => changeLinks(relink(links, from, to, Date.now()));

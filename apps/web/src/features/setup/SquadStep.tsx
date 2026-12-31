@@ -3,9 +3,9 @@ import type { Side } from '@cricscore/engine';
 import { addPlayer, cleanName, movePlayer, otherSide, removePlayer, renamePlayer, setCommonPlayer, squadError } from './draft';
 import { PlayerRow } from './PlayerRow';
 import { namesIn } from '../players/directory';
-import { changeLinks } from '../players/links';
+import { renamePerson } from '../players/links';
 import { NameCheck, question, type Question } from '../players/NameCheck';
-import { currentName, personKey, relink } from '../players/names';
+import { currentName, personKey } from '../players/names';
 import { usePlayers } from '../players/usePlayers';
 import { lastSquad, rememberSquads, renameSaved } from './storage';
 import type { StepProps } from './types';
@@ -74,7 +74,7 @@ export function SquadStep({ draft, onChange }: StepProps) {
     renameSaved(from, next);
     // Someone with earlier matches keeps one record under the new name.
     if (next && matches.some((m) => namesIn(m).some((n) => personKey(n, links) === key))) {
-      changeLinks(relink(links, from, next, Date.now()));
+      renamePerson(links, from, next);
     }
     onChange(result);
     return true;
